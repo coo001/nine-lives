@@ -1,0 +1,6 @@
+60 holdout sentences, 292 words; overlap with the tuning/benchmark sets: 0
+| Method | "next" presses (careful user) | Correct words later rewritten wrong | Sentences damaged | No "next" at all: sentences right |
+|---|---|---|---|---|
+| Classic T9 (frequency only) | 21 | 0 | 0 | 44 of 60 |
+| Context, margin 0 (no rule) | 7 | 0 | 0 | 54 of 60 |
+| Nine Lives, margin 2.0 (as shipped) | 7 | 0 | 0 | 53 of 60 |

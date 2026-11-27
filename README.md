@@ -10,7 +10,7 @@ Kiroween 2026, category **Resurrection**. MIT licence. Built with Kiro (specs, s
 
 ## Who it is for
 
-On-screen keyboards have about thirty keys, each a few millimetres wide. If your hand shakes, if you type with one hand or a knuckle, or if you operate a computer with one switch, most of your effort goes into hitting the right key. T9 solved the "few keys" problem for phones in the 1990s and then disappeared with them. Nine Lives brings the idea back with the keys as large as the screen allows: twelve targets instead of thirty.
+A QWERTY keyboard gives each of the 26 letters its own key. Our guess, not yet tested with the people it is for: if your hand shakes, if you type with one hand or a knuckle, or if you operate a computer with one switch, fewer and larger targets with word prediction should be easier to hit. T9 was the predictive text of keypad phones and faded with them. Nine Lives brings the idea back with the keys as large as the screen allows: twelve targets.
 
 ## What it does
 
@@ -47,7 +47,9 @@ A larger run, `node scripts/context-experiment.mjs`, uses sixty more sentences (
 
 The margin was chosen from `node scripts/margin-sweep.mjs`: it is the smallest value tried that damaged no sentence. With it, 47 of the 60 sentences come out right without a single "next" press (42 with no rewriting at all, 50 with no margin).
 
-What this does and does not show: a full keyboard needs 1.00 presses per character with about thirty small keys; Nine Lives needs about 1.01 with nine large ones, and context removed roughly six in ten of the "next" presses classic T9 needed (6 of 10 on the first set, 36 of 57 on the second). The sentences are short, we wrote them ourselves, and the margin was tuned on the same sixty sentences it is reported on. This is a count of key presses by a script, not a study with users. Automated accessibility checks are in [docs/accessibility-audit.md](docs/accessibility-audit.md); nobody with a motor impairment has tested the app yet.
+A separate check on sixty new sentences that were never used for tuning ([docs/holdout.md](docs/holdout.md), `node scripts/holdout-experiment.mjs`): "next" presses 21 (classic T9) → 7, no sentence damaged with or without the margin, and the margin cost one sentence in the no-"next" count (54 → 53 of 60). The gain held; the need for the margin was not tested by this set.
+
+What this does and does not show: typing on a full keyboard is one press per character, on one key per letter; Nine Lives needs about 1.01 presses per character on nine large keys, and context removed roughly six in ten of the "next" presses classic T9 needed (6 of 10 on the first set, 36 of 57 on the second). The sentences are short, we wrote them ourselves, and the margin was tuned on the first sixty sentences (the holdout set above was not used for tuning). This is a count of key presses by a script, not a study with users. Automated accessibility checks are in [docs/accessibility-audit.md](docs/accessibility-audit.md); nobody with a motor impairment has tested the app yet.
 
 ## How it works
 
@@ -84,7 +86,7 @@ What went wrong is in the prompt log too: wrong expected values in five rounds, 
 ## Limits
 
 - English only. The books are from 1813 to 1925, so old-fashioned words rank higher than modern ones; 29 modern words ("email", "wifi", "okay" and so on) were added by hand with a guessed count.
-- Context can still pick the wrong word first ("it was me" offers "of" before "me"); `*` fixes it and locks the word. The rewrite margin was tuned on sixty sentences and may be wrong for other text.
+- Context can still pick the wrong word first ("it was me" offers "of" before "me"); `*` fixes it and locks the word. The rewrite margin was tuned on sixty sentences; on sixty new ones it damaged nothing but also had nothing to prevent ([docs/holdout.md](docs/holdout.md)).
 - No capital letters beyond the start of a sentence and "I", no numbers, four punctuation marks.
 - Speech uses the browser's built-in voice.
 
