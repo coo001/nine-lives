@@ -105,6 +105,28 @@
 
 ---
 
+### Story 5a: Revise Only on Clear Evidence
+**As a** user with limited control (e.g., one switch)  
+**I want to** avoid silent corrections to words I already committed  
+**So that** each extra keystroke I make is worth more than the risk of breaking what was correct
+
+**EARS Acceptance Criteria:**
+- WHEN re-ranking would change one or more earlier committed (unlocked) words  
+  THEN the system SHALL compare the score of the sentence keeping every earlier word exactly as it was with the score of the Viterbi path
+  
+- THEN the system SHALL adopt the Viterbi path only if `pathScore(viterbiPath) - pathScore(keepScore) >= reviseMargin`
+  
+- THEN the system SHALL use a configurable `reviseMargin` (default: 1.0 natural log units)
+  
+- THEN with `reviseMargin = Infinity`, earlier words are never rewritten (conservative mode)
+  
+- THEN with `reviseMargin = 0`, re-ranking behaves as before (aggressive mode)
+  
+- WHEN the new word is what was highlighted, locked words never change, and digits never change  
+  THEN those constraints remain in effect regardless of the margin
+
+---
+
 ### Story 6: Advance to Next Candidate
 **As a** user who typed a digit sequence with multiple candidates  
 **I want to** cycle through candidates with a dedicated key  
@@ -148,3 +170,4 @@
     ...
   }
   ```
+

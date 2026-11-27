@@ -6,7 +6,7 @@
  */
 
 import { decodeCandidates, encodeWord } from './t9-decoder.js';
-import { viterbiRerank, pairScore } from './bigram-ranker.js';
+import { viterbiRerank, pairScore, pathScore } from './bigram-ranker.js';
 
 /**
  * Input state shape:
@@ -22,6 +22,15 @@ import { viterbiRerank, pairScore } from './bigram-ranker.js';
  *   }>
  * }
  */
+
+/**
+ * Default revise margin (natural log units).
+ * With this margin, the Viterbi path is adopted only if improvement >= 2.0 nats (~87% probability improvement).
+ * Set to Infinity to disable rewriting (conservative mode); 0 for aggressive mode.
+ * Measured against 60 experiment sentences: margin 2.0 is the smallest that damages no sentence,
+ * while still achieving 47/60 correct with no "next" press needed.
+ */
+export const DEFAULT_REVISE_MARGIN = 2.0;
 
 /**
  * Create an empty input state
@@ -118,9 +127,10 @@ export function nextCandidate(state, index, model) {
  * @param {Object} state - Current input state
  * @param {Map} index - T9 dictionary
  * @param {Object} model - Bigram model for re-ranking: { unigrams, bigrams, total }
+ * @param {Object} options - Options: { reviseMargin } (default: DEFAULT_REVISE_MARGIN)
  * @returns {Object} New state with word committed and potentially re-ranked
  */
-export function commitWord(state, index, model) {
+export function commitWord(state, index, model, options = {}) {
   const candidates = currentCandidates(state, index, model);
 
   // No-op if digits is empty or no candidates
@@ -141,20 +151,31 @@ export function commitWord(state, index, model) {
 
   const newWords = [...state.words, newWord];
 
-  // If we have 2+ words, re-rank the sentence
+  // If we have 2+ words, consider re-ranking the sentence
   if (newWords.length >= 2 && model) {
+    const reviseMargin = options.reviseMargin !== undefined ? options.reviseMargin : DEFAULT_REVISE_MARGIN;
+
+    // Build lattice for Viterbi
     const lattice = buildLattice(newWords, index);
     const rankedWords = viterbiRerank(lattice, model);
 
-    // Replace unlocked words with Viterbi selections; keep locked words
-    for (let i = 0; i < newWords.length; i++) {
-      if (!newWords[i].locked) {
-        newWords[i] = {
-          ...newWords[i],
-          word: rankedWords[i]
-        };
+    // Compute scores to decide whether to adopt Viterbi ranking
+    const keepScore = pathScore(newWords.map(w => w.word), model);
+    const viterbiScore = pathScore(rankedWords, model);
+
+    // Only adopt Viterbi if the improvement meets or exceeds the margin
+    if (viterbiScore - keepScore >= reviseMargin) {
+      // Replace unlocked words with Viterbi selections; keep locked words
+      for (let i = 0; i < newWords.length; i++) {
+        if (!newWords[i].locked) {
+          newWords[i] = {
+            ...newWords[i],
+            word: rankedWords[i]
+          };
+        }
       }
     }
+    // Otherwise keep all words exactly as committed (do not rewrite)
   }
 
   return {

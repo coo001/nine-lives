@@ -129,6 +129,26 @@
   - Integration test: Type "hello" (43556), commit, type "world" (96753), commit → see re-ranked sentence
   - Ref: **Requirement 3, 5**
 
+### 3.1a Implement Revise Margin for Evidence-Based Rewriting
+- [ ] **Code**: Extend `input-state.js` with:
+  - Export constant: `DEFAULT_REVISE_MARGIN = 1.0` (natural log units)
+  - Update `commitWord(state, index, model, options = {})` signature to accept options parameter
+  - Read `options.reviseMargin` (default: DEFAULT_REVISE_MARGIN)
+  - After appending word to words, if words.length >= 2:
+    - Build lattice as before
+    - Compute keepScore = pathScore(words exactly as they are—use the newly appended word unchanged, all earlier words unchanged, model)
+    - Compute viterbiScore = pathScore(viterbiRerank(lattice, model), model)
+    - Only adopt Viterbi ranking if `viterbiScore - keepScore >= reviseMargin`
+    - If adopted: replace unlocked words with Viterbi choices
+    - If not adopted: keep words exactly as committed (no rewriting)
+  - Export DEFAULT_REVISE_MARGIN for testing
+- [ ] **Tests**: `tests/core/input-state.test.js` (add two property-based and two hand-checked unit tests)
+  - **Property 16**: With reviseMargin = Infinity, for any sequence of key presses (any reachable state, any sequence of digits pushed and committed), no committed word ever changes after it is committed (conservative correctness). Use fast-check to generate random key press sequences and verify no word mutation.
+  - **Property 17**: For any reachable state and any finite reviseMargin >= 0, if commitWord changed at least one earlier word then pathScore(viterbiPath) - pathScore(keepScore) >= reviseMargin - 1e-9 (evidence tracking: if a rewrite happened, the evidence met or exceeded the threshold). Generate random states and margins; verify constraint holds.
+  - **Hand-checked unit test 1 (below margin)**: Tiny model (3 words, hand-designed bigrams). Commit a third word such that the Viterbi path would rewrite an earlier word, but the score improvement is below the margin. Compute both keepScore and viterbiScore by hand; write them in comments. Assert that the earlier word is NOT changed.
+  - **Hand-checked unit test 2 (above margin)**: Same tiny model. Commit a third word such that the Viterbi improvement is above the margin. Compute both scores by hand. Assert that the earlier word IS changed to the Viterbi choice.
+  - Ref: **Requirement 5a** (Revise Only on Clear Evidence)
+
 ---
 
 ## Phase 4: Data Loading & Integration
@@ -203,16 +223,20 @@
 2. 2.1 → 2.2 → 2.3 (sequential state building)
 3. 2.3 → 3.1 (backspace must work before commit)
 4. 3.1 → 3.2 → 3.3 (integrate Viterbi after basic commit works)
-5. 1.1 & 3.3 → 4.1 & 4.2 (data loading tested with real dict)
-6. 4.2 → 5.1–5.3 (property tests use real data)
-7. 5.3 → 6.1 (integration test validates all features)
+5. 3.3 → 3.1a (revise margin builds on integrated Viterbi)
+6. 1.1 & 3.1a → 4.1 & 4.2 (data loading tested with real dict)
+7. 4.2 → 5.1–5.3 (property tests use real data)
+8. 5.3 → 6.1 (integration test validates all features)
 
 ---
 
 ## Verification Checklist
-- [ ] All 10 Correctness Properties verified by tests
-- [ ] All 6 Requirements satisfied by corresponding tasks
+- [ ] All 17 Correctness Properties verified by tests (including Properties 16 & 17 for revise margin)
+- [ ] All 6 Requirements + 5a satisfied by corresponding tasks
 - [ ] Performance targets met (profile in 6.2)
 - [ ] No runtime dependencies (only dev: vitest, fast-check)
 - [ ] All errors described in Error Handling table tested
 - [ ] Code review: naming, structure, error messages, comments
+- [ ] Revise margin tested with Infinity (no rewrites), 0 (aggressive), and 1.0 (default)
+- [ ] Hand-checked arithmetic for both above-margin and below-margin test cases
+

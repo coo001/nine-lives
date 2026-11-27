@@ -1,0 +1,8 @@
+| Revise margin | Careful user: sentences damaged | No "next" at all: sentences right out of 60 |
+|---|---|---|
+| 0 | 2 | 50 |
+| 0.5 | 1 | 51 |
+| 1 | 1 | 51 |
+| 2 | 0 | 47 |
+| 3 | 0 | 46 |
+| Infinity | 0 | 42 |

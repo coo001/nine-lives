@@ -1,0 +1,6 @@
+60 sentences, 269 words
+| Method | Presses | "next" presses | Correct words later rewritten wrong | Sentences damaged |
+|---|---|---|---|---|
+| Classic T9 (frequency only) | 1075 | 57 | 0 | 0 |
+| Nine Lives (frequency + context) | 1039 | 21 | 1 | 1 |
+damaged: it is good to be home

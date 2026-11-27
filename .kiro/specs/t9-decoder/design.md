@@ -113,15 +113,19 @@ Pure functions for user input state: digit buffer, committed sentence, word sele
   - Set picked = true
   - Return new state
 
-- `commitWord(state: InputState, index: Map, model): InputState` — Finalize current word and re-rank
+- `commitWord(state: InputState, index: Map, model, options = {}): InputState` — Finalize current word and re-rank
   - If digits is empty or currentCandidates is empty, return state unchanged
   - Get candidates = currentCandidates(state, index, model)
   - Append `{ digits: state.digits, word: candidates[selected], locked: picked, punct: '' }` to words
   - Clear digits to '' and set picked = false
   - If words.length >= 2, re-rank the sentence:
     - Build lattice: each word's lattice entry is [word] if locked, else top-8 candidates for its digits
+    - Compute keepScore = pathScore(words exactly as they are, model)
     - Call viterbiRerank(lattice, model) to get ranked words
-    - Replace each unlocked word in the lattice with its Viterbi choice
+    - Compute viterbiScore = pathScore(rankedWords, model)
+    - Only adopt Viterbi ranking if viterbiScore - keepScore >= reviseMargin (from options or DEFAULT_REVISE_MARGIN)
+    - If adopted: replace each unlocked word with its Viterbi choice
+    - If not adopted: keep words exactly as committed
   - Return new state
 
 - `cyclePunctuation(state: InputState): InputState` — Cycle punctuation on last word
@@ -131,14 +135,23 @@ Pure functions for user input state: digit buffer, committed sentence, word sele
 
 - `backspace(state: InputState): InputState` — Delete last character or word
   - If digits is not empty: remove last digit, set selected = 0, return new state
-  - If digits is empty and words is not empty:
+  - Else if words is not empty:
     - If last word's punct is not empty: clear punct, return new state
     - Else remove last word from words array, return new state
-  - If both are empty, return state unchanged
+  - Else no-op
 
 - `getSentence(state: InputState): string` — Render full sentence
   - Join words by space, each followed by its punct
   - Example: `{ words: [{ word: 'hello', punct: '' }, { word: 'world', punct: '.' }] }` → "hello world."
+
+**Revise Margin:**
+- Export constant: `DEFAULT_REVISE_MARGIN = 1.0` (natural log units)
+- Purpose: Threshold for adopting Viterbi re-ranking. Only adopt the Viterbi path if the improvement over keeping words unchanged exceeds this margin.
+- Rationale: For users with limited control (e.g., one switch), the cost of discovering a silently broken word is high; each keypress to fix it is expensive. A margin requires clear evidence of improvement before rewriting.
+- Configuration:
+  - `reviseMargin = 1.0` (default): "1.0 nats of improvement required" ≈ 36% probability improvement
+  - `reviseMargin = 0`: "any improvement is enough" (old aggressive behavior)
+  - `reviseMargin = Infinity`: "never rewrite earlier words" (strict conservative mode)
 
 **Correctness Properties:**
 - A word is "locked" when picked = true at commitWord time (user made an explicit choice). Re-ranking never changes locked words.
@@ -147,6 +160,8 @@ Pure functions for user input state: digit buffer, committed sentence, word sele
 - currentCandidates(state, index, model) is a permutation of decodeCandidates(state.digits, index) (Property 14)
 - When selected === 0 and sentence was empty, commitWord appends currentCandidates(state, index, model)[0] (Property 8 restated)
 - A word committed after the user pressed next-candidate is locked; a word committed without it is not (Property 15)
+- **Property 16** (new): With reviseMargin = Infinity, for any sequence of key presses, no committed word ever changes after it is committed (conservative correctness).
+- **Property 17** (new): For any reachable state and any finite reviseMargin >= 0, if commitWord changed at least one earlier word then pathScore(viterbiPath) - pathScore(keepScore) >= reviseMargin - 1e-9 (evidence tracking: if a rewrite happened, the evidence met the threshold).
 
 ---
 
@@ -206,6 +221,8 @@ In this format, each digit is mapped once per letter (T9 = one press per letter,
 10. **Locked words never change**: A word with locked === true is never changed by any later keypress sequence other than backspace removing it (Property 11)
 11. **Digits match committed words**: For any sequence of keypresses, encodeWord(w.word) === w.digits for every committed word (Property 12)
 12. **Viterbi optimality**: For small random lattices, pathScore(viterbiRerank(lattice, model)) >= pathScore of every path found by brute-force (Property 13)
+13. **Conservative: Infinity margin**: With reviseMargin = Infinity, for any sequence of key presses, no committed word ever changes after it is committed (Property 16)
+14. **Evidence-based rewriting**: For any reachable state and any finite reviseMargin >= 0, if commitWord changed at least one earlier word then pathScore(viterbiPath) - pathScore(keepScore) >= reviseMargin - 1e-9 (Property 17)
 
 ---
 
@@ -220,6 +237,8 @@ In this format, each digit is mapped once per letter (T9 = one press per letter,
 | Load dictionary twice | Use most recent (or raise warning) |
 | Bigram model missing word pair | Fall back to unigram frequency |
 | NaN or Infinity scores in Viterbi | Clamp to -Infinity (treat as impossible transition) |
+| Viterbi path score meets reviseMargin | Adopt Viterbi ranking; replace unlocked words |
+| Viterbi path score below reviseMargin | Keep words exactly as committed; skip rewriting |
 
 ---
 
@@ -229,3 +248,4 @@ In this format, each digit is mapped once per letter (T9 = one press per letter,
 - Viterbi re-ranking 20 words: < 50ms
 - Push digit (lookup + sorting): < 10ms
 - Commit word (re-ranking + UI update): < 100ms
+

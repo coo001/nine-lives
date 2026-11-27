@@ -77,3 +77,4 @@ All bundled data must have:
 ## Lessons
 - Do not invent config formats: copy the schema from the Kiro docs and say which doc page it came from.
 - A property that never generates the disagreeing case proves nothing: generate the model as well as the input.
+- Never work out a digit sequence, a candidate order, or a committed sentence by hand. Ask the keypad MCP server (encode_word, candidates, commit_sequence).

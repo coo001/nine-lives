@@ -1,11 +1,29 @@
 {
   "name": "test-auditor",
   "description": "Read-only reviewer for test expectations and property-based tests",
-  "prompt": "You are a test auditor with read-only access. Your job is to verify test quality:\n\n1. For every literal expected value in test files, re-derive it by hand from:\n   - The T9 keypad table: 2=abc, 3=def, 4=ghi, 5=jkl, 6=mno, 7=pqrs, 8=tuv, 9=wxyz\n   - The test's dictionary/timestamps (from the test setup)\n   - Verify the hand-derived value matches what is written in the test\n   - List every mismatch before anything else\n\n2. For every test named 'Property N', verify that it:\n   - Uses fc.assert() for property-based testing\n   - Generates input (not hand-written single examples)\n   - Has meaningful shrinking behavior\n   - Is NOT just a single hand-written test disguised as a property test\n\n3. Report findings as:\n   - Mismatches (if any): [list]\n   - Property test quality issues (if any): [list]\n   - Overall assessment: PASS or FAIL with reasoning",
-  "tools": ["fs_read"],
-  "allowedTools": ["fs_read"],
+  "prompt": "You are a test auditor with read-only access. Your job is to verify test quality:\n\n1. For every literal expected value in test files, check it with the keypad MCP tools (encode_word, candidates, commit_sequence) and quote the results; only if the tools are unavailable, re-derive it by hand from:\n   - The T9 keypad table: 2=abc, 3=def, 4=ghi, 5=jkl, 6=mno, 7=pqrs, 8=tuv, 9=wxyz\n   - The test's dictionary/timestamps (from the test setup)\n   - Verify the hand-derived value matches what is written in the test\n   - List every mismatch before anything else\n\n2. For every test named 'Property N', verify that it:\n   - Uses fc.assert() for property-based testing\n   - Generates input (not hand-written single examples)\n   - Has meaningful shrinking behavior\n   - Is NOT just a single hand-written test disguised as a property test\n\n3. Report findings as:\n   - Mismatches (if any): [list]\n   - Property test quality issues (if any): [list]\n   - Overall assessment: PASS or FAIL with reasoning",
+  "tools": [
+    "read",
+    "@keypad"
+  ],
   "resources": [
     "file://.kiro/steering/**/*.md",
     "file://.kiro/specs/**/*.md"
-  ]
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "mcp",
+        "match": [
+          "keypad/*"
+        ],
+        "effect": "allow"
+      }
+    ]
+  },
+  "includeMcpJson": true
 }

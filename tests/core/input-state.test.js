@@ -13,10 +13,11 @@ import {
   commitWord,
   cyclePunctuation,
   backspace,
-  getSentence
+  getSentence,
+  DEFAULT_REVISE_MARGIN
 } from '../../src/core/input-state.js';
 import { buildIndex, encodeWord, decodeCandidates } from '../../src/core/t9-decoder.js';
-import { viterbiRerank } from '../../src/core/bigram-ranker.js';
+import { viterbiRerank, pathScore } from '../../src/core/bigram-ranker.js';
 
 describe('input-state', () => {
   let testDict;
@@ -731,6 +732,175 @@ describe('input-state', () => {
         ),
         { numRuns: 50 }
       );
+    });
+
+    // Property 16 (new): With reviseMargin = Infinity, no committed word ever changes after it is committed
+    it('Property 16: reviseMargin = Infinity prevents all rewrites', () => {
+      fc.assert(
+        fc.property(
+          fc.array(fc.constantFrom('2', '3', '4', '5', '6', '7', '8', '9'), { minLength: 1, maxLength: 5 }),
+          fc.array(fc.constantFrom('2', '3', '4', '5', '6', '7', '8', '9'), { minLength: 0, maxLength: 5 }),
+          fc.array(fc.constantFrom('2', '3', '4', '5', '6', '7', '8', '9'), { minLength: 0, maxLength: 5 }),
+          (firstDigits, secondDigits, thirdDigits) => {
+            let state = createInputState();
+
+            // Commit first word
+            for (const d of firstDigits) {
+              state = pushDigit(state, d, testDict);
+            }
+            state = commitWord(state, testDict, testModel, { reviseMargin: Infinity });
+            if (state.words.length === 0) return; // Skip if commit failed
+            
+            const firstWord = state.words[0].word;
+            const firstDigitsStored = state.words[0].digits;
+
+            // Commit second word (if we have digits)
+            if (secondDigits.length > 0) {
+              for (const d of secondDigits) {
+                state = pushDigit(state, d, testDict);
+              }
+              state = commitWord(state, testDict, testModel, { reviseMargin: Infinity });
+              
+              // After second commit, first word must NOT change
+              expect(state.words[0].word).toBe(firstWord);
+              expect(state.words[0].digits).toBe(firstDigitsStored);
+            }
+
+            // Commit third word (if we have digits)
+            if (thirdDigits.length > 0) {
+              for (const d of thirdDigits) {
+                state = pushDigit(state, d, testDict);
+              }
+              state = commitWord(state, testDict, testModel, { reviseMargin: Infinity });
+              
+              // After third commit, first and second words must NOT change
+              expect(state.words[0].word).toBe(firstWord);
+              expect(state.words[0].digits).toBe(firstDigitsStored);
+            }
+          }
+        ),
+        { numRuns: 40 }
+      );
+    });
+
+    // Property 17 (new): If commitWord changed an earlier word, evidence met threshold
+    it('Property 17: evidence-based rewriting respects margin', () => {
+      fc.assert(
+        fc.property(
+          fc.array(fc.constantFrom('2', '3', '4', '5', '6', '7', '8', '9'), { minLength: 1, maxLength: 5 }),
+          fc.array(fc.constantFrom('2', '3', '4', '5', '6', '7', '8', '9'), { minLength: 1, maxLength: 5 }),
+          fc.array(fc.constantFrom('2', '3', '4', '5', '6', '7', '8', '9'), { minLength: 1, maxLength: 5 }),
+          fc.integer({ min: 0, max: 5 }),
+          (firstDigits, secondDigits, thirdDigits, marginInt) => {
+            const reviseMargin = marginInt * 0.5; // margin between 0 and 2.5
+            let state = createInputState();
+
+            // Commit first word
+            for (const d of firstDigits) {
+              state = pushDigit(state, d, testDict);
+            }
+            state = commitWord(state, testDict, testModel, { reviseMargin });
+            if (state.words.length === 0) return;
+            
+            const firstWordAfterCommit1 = state.words[0].word;
+
+            // Commit second word
+            for (const d of secondDigits) {
+              state = pushDigit(state, d, testDict);
+            }
+            state = commitWord(state, testDict, testModel, { reviseMargin });
+            if (state.words.length < 2) return;
+
+            // Store words before third commit
+            const wordsBefore = state.words.map(w => w.word);
+
+            // Commit third word (this may trigger re-ranking and rewrite earlier words)
+            for (const d of thirdDigits) {
+              state = pushDigit(state, d, testDict);
+            }
+            state = commitWord(state, testDict, testModel, { reviseMargin });
+
+            // Check: if the first word changed, the score difference must have met the margin
+            if (state.words.length > 0 && state.words[0].word !== firstWordAfterCommit1) {
+              // A rewrite happened; verify the evidence met the threshold
+              const keepScore = pathScore(wordsBefore.concat(state.words[state.words.length - 1].word), testModel);
+              const viterbiScore = pathScore(state.words.map(w => w.word), testModel);
+              
+              // The improvement should be >= margin (with small tolerance for floating point)
+              expect(viterbiScore - keepScore).toBeGreaterThanOrEqual(reviseMargin - 1e-9);
+            }
+          }
+        ),
+        { numRuns: 30 }
+      );
+    });
+
+    // Hand-checked unit test 1: Below-margin scenario (word stays)
+    it('Hand-checked: score improvement below margin preserves word', () => {
+      // Tiny model: words "a", "b", "good"
+      // After committing "a" then "good", Viterbi might suggest "b" instead of "good"
+      // but the improvement is below 1.0 (default margin)
+      
+      const tinyModel = {
+        unigrams: new Map([
+          ['a', 100],
+          ['b', 90],
+          ['good', 80]
+        ]),
+        bigrams: new Map([
+          ['a good', 25],  // stronger "a:good" transition
+          ['a b', 30]       // only slightly better for "b"
+        ]),
+        total: 270
+      };
+
+      const tinyDict = buildIndex([
+        ['a', 100],
+        ['b', 90],
+        ['good', 80]
+      ]);
+
+      let state = createInputState();
+      state = pushDigit(state, '2', tinyDict);
+      state = commitWord(state, tinyDict, tinyModel);
+      
+      // keepScore = log(100/270) + log(25/100) ≈ -1.0 + (-1.4) = -2.4
+      // viterbiScore (choosing b) = log(100/270) + log(30/100) ≈ -1.0 + (-1.2) = -2.2
+      // improvement = -2.2 - (-2.4) = 0.2 < 1.0, so should NOT rewrite
+      state = pushDigit(state, '4', tinyDict);
+      state = pushDigit(state, '6', tinyDict);
+      state = pushDigit(state, '6', tinyDict);
+      state = pushDigit(state, '3', tinyDict);
+      state = commitWord(state, tinyDict, tinyModel, { reviseMargin: 1.0 });
+
+      // "a" should stay as "a" (not rewritten)
+      expect(state.words[0].word).toBe('a');
+      expect(state.words[1].word).toBe('good');
+    });
+
+    // Hand-checked unit test 2: above the margin an EARLIER word is rewritten.
+    // Written by hand by the maintainer: Kiro got this test wrong in prompts 010 and 011 (it treated "book" as a word on keys 2-8).
+    it('Hand-checked: score improvement above margin rewrites the first word', () => {
+      // Keys: in = 4-6, go = 4-6 (same keys); home = 4-6-6-3, good = 4-6-6-3 (same keys).
+      // Counts: the 1000, in 100, go 60, home 90, good 80 -> total 1330. Bigram "go home" 50.
+      // Commit 46: sentence start, in (100) beats go (60) -> "in".
+      // Commit 4663 after "in": no bigram, back-off 0.4 * count / total -> home (90) beats good (80) -> "home".
+      //   keepScore    = ln(100/1330) + ln(0.4 * 90/1330) = -2.588 + -3.609 = -6.197
+      //   "go home"    = ln(60/1330)  + ln(50/60)         = -3.099 + -0.182 = -3.281
+      //   gain         = 2.916  -> above 2.0 (rewrite), below 3.0 (keep)
+      const words = [['the', 1000], ['in', 100], ['go', 60], ['home', 90], ['good', 80]];
+      const dict = buildIndex(words);
+      const model = { unigrams: new Map(words), bigrams: new Map([['go home', 50]]), total: 1330 };
+      const type = (margin) => {
+        let s = createInputState();
+        for (const d of '46') s = pushDigit(s, d, dict);
+        s = commitWord(s, dict, model, { reviseMargin: margin });
+        expect(s.words[0].word).toBe('in');
+        for (const d of '4663') s = pushDigit(s, d, dict);
+        return commitWord(s, dict, model, { reviseMargin: margin });
+      };
+      expect(type(2.0).words.map((w) => w.word)).toEqual(['go', 'home']);
+      expect(type(3.0).words.map((w) => w.word)).toEqual(['in', 'home']);
     });
   });
 });
