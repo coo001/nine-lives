@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nine Lives — T9 resurrected</title>
+  <link rel="stylesheet" href="src/ui/style.css">
+</head>
+<body>
+  <main class="phone" aria-label="Nine Lives keyboard">
+    <section class="lcd">
+      <p id="sentence" class="sentence" aria-live="polite" aria-label="Sentence so far"></p>
+      <ol id="candidates" class="candidates" aria-label="Word candidates"></ol>
+      <p id="status" class="status" role="status"></p>
+    </section>
+    <section id="keypad" class="keypad" aria-label="Keypad"></section>
+  </main>
+  <script type="module" src="src/ui/app.js"></script>
+</body>
+</html>

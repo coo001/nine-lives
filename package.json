@@ -1,0 +1,19 @@
+{
+  "name": "nine-lives",
+  "version": "0.1.0",
+  "description": "T9 predictive text resurrected as an accessibility keyboard. Nine big keys, whole sentences.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "vitest run",
+    "serve": "python3 -m http.server 4173"
+  },
+  "devDependencies": {
+    "fast-check": "^3.23.0",
+    "vitest": "^2.1.0"
+  },
+  "allowScripts": {
+    "esbuild@0.21.5": true
+  }
+}

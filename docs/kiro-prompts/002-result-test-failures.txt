@@ -1,0 +1,20 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/core/t9-decoder.test.js > t9-decoder > DIGIT_TO_LETTERS and LETTER_TO_DIGIT > should have consistent bidirectional mapping
+AssertionError: expected '1' to be '0' // Object.is equality
+ FAIL  tests/core/t9-decoder.test.js > t9-decoder > encodeWord() > should skip spaces
+AssertionError: expected '21212' to be '212223' // Object.is equality
+ FAIL  tests/core/t9-decoder.test.js > t9-decoder > encodeWord() > should skip digits
+AssertionError: expected '222' to be '212223' // Object.is equality
+ FAIL  tests/core/t9-decoder.test.js > t9-decoder > buildIndex() > should create an index from word list with counts
+AssertionError: expected [ 'a', 'b', 'c' ] to deeply equal [ 'a' ]
+ FAIL  tests/core/t9-decoder.test.js > t9-decoder > buildIndex() > should break ties alphabetically
+AssertionError: expected undefined to deeply equal [ 'ace', 'add', 'bad' ]
+ FAIL  tests/core/t9-decoder.test.js > t9-decoder > decodeCandidates() > should filter out invalid digits
+AssertionError: expected 0 to be greater than 0
+ FAIL  tests/core/t9-decoder.test.js > t9-decoder > decodeCandidates() > Property 3: Non-matching words do not appear in results
+TypeError: default.alpha is not a function
+ FAIL  tests/core/t9-decoder.test.js > t9-decoder > decodeCandidatesWithFrequency() > should break ties alphabetically
+AssertionError: expected [] to deeply equal [ 'add', 'ant', 'bat' ]
+ FAIL  tests/core/t9-decoder.test.js > t9-decoder > decodeCandidatesWithFrequency() > Property 4: Higher frequency words appear first
+TypeError: default.alpha is not a function
+      Tests  9 failed | 25 passed (34)
