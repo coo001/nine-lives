@@ -61,15 +61,15 @@ describe('t9-decoder', () => {
     });
 
     it('should skip spaces', () => {
-      expect(encodeWord('a b c')).toBe('212223');
+      expect(encodeWord('a b c')).toBe('222');
     });
 
     it('should skip punctuation not in T9 set', () => {
-      expect(encodeWord('hello-world')).toBe('4355696753');
+      expect(encodeWord('hello-world')).toBe('43556' + '96753');
     });
 
     it('should skip digits', () => {
-      expect(encodeWord('a1b2c')).toBe('212223');
+      expect(encodeWord('a1b2c')).toBe('222');
     });
 
     it('should return empty string for empty input', () => {
@@ -110,8 +110,7 @@ describe('t9-decoder', () => {
       ];
       const index = buildIndex(words);
 
-      expect(index.get('2')).toEqual(['a']);
-      expect(index.get('22')).toEqual(['b', 'c']);
+      expect(index.get('2')).toEqual(['a', 'b', 'c']);
       expect(index.get('43556')).toEqual(['hello']);
       expect(index.get('96753')).toEqual(['world']);
     });
@@ -132,14 +131,14 @@ describe('t9-decoder', () => {
 
     it('should break ties alphabetically', () => {
       const words = [
-        ['bad', 50],
-        ['ace', 50],
-        ['add', 50]
+        ['bat', 50],
+        ['cat', 50],
+        ['act', 50]
       ];
       const index = buildIndex(words);
 
-      const candidates = index.get('23');
-      expect(candidates).toEqual(['ace', 'add', 'bad']);
+      const candidates = index.get('228');
+      expect(candidates).toEqual(['act', 'bat', 'cat']);
     });
 
     it('should skip words with no T9 encoding', () => {
@@ -195,6 +194,7 @@ describe('t9-decoder', () => {
       // "4@6#63" with invalid chars '@' and '#' filtered → "4663"
       const candidates = decodeCandidates('4@6#63', testDict);
       expect(candidates.length).toBeGreaterThan(0);
+      expect(candidates[0]).toBeDefined();
     });
 
     it('should throw if dictionary is null', () => {
@@ -241,8 +241,13 @@ describe('t9-decoder', () => {
     it('Property 3: Non-matching words do not appear in results', () => {
       fc.assert(
         fc.property(
-          fc.array(fc.tuple(fc.alpha({ minLength: 1 }), fc.integer(1, 100))),
-          fc.alpha({ minLength: 1 }),
+          fc.array(
+            fc.tuple(
+              fc.stringMatching(/^[a-z]{1,8}$/),
+              fc.integer({ min: 1, max: 100 })
+            )
+          ),
+          fc.stringMatching(/^[a-z]{1,8}$/),
           (wordList, testWord) => {
             const dict = buildIndex(wordList);
             const encoded = encodeWord(testWord);
@@ -275,12 +280,12 @@ describe('t9-decoder', () => {
     it('should break ties alphabetically', () => {
       const dict = buildIndex([
         ['bat', 50],
-        ['ant', 50],
-        ['add', 50]
+        ['cat', 50],
+        ['act', 50]
       ]);
 
-      const candidates = decodeCandidatesWithFrequency('23', dict);
-      expect(candidates).toEqual(['add', 'ant', 'bat']);
+      const candidates = decodeCandidatesWithFrequency('228', dict);
+      expect(candidates).toEqual(['act', 'bat', 'cat']);
     });
 
     it('should return empty array for non-existent sequence', () => {
@@ -293,7 +298,10 @@ describe('t9-decoder', () => {
       fc.assert(
         fc.property(
           fc.array(
-            fc.tuple(fc.alpha({ minLength: 1 }), fc.integer(1, 1000)),
+            fc.tuple(
+              fc.stringMatching(/^[a-z]{1,8}$/),
+              fc.integer({ min: 1, max: 1000 })
+            ),
             { minLength: 2 }
           ),
           wordList => {

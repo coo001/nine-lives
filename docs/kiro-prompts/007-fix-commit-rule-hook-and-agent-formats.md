@@ -1,0 +1,17 @@
+Result of prompt 006: all 158 tests pass. Review found three things that the tests did not catch. Write files only; do not run shell commands.
+
+1. src/core/input-state.js commitWord does not follow the spec you just wrote. The spec says: "During this commit the new word is fixed (its lattice position has exactly that one candidate); viterbiRerank may only revise earlier unlocked words." The code builds the lattice with up to 8 candidates for the new word too (buildLattice only checks `locked`) and then overwrites every unlocked word, including the new one, with the Viterbi choice. So the highlighted word can still be replaced at the moment of commit. Fix the code: the last lattice position must be [selectedWord].
+   Property 8 passed anyway, which means its generator never produces a model where Viterbi disagrees with the highlighted word. Strengthen Property 8: generate the bigram model too (random counts for random pairs of dictionary words, plus unigram counts), and assert for any reachable state with candidates and any selected index that the last committed word === currentCandidates(state, index, model)[state.selected]. Add one hand-checked unit test that fails on the old code: a model where the bigram of (previous word, second candidate) is strong, the user has pressed next-candidate back around to the first candidate (picked = true), and the committed word must be the first candidate.
+
+2. The two files in .kiro/hooks/ are not in Kiro's hook format (they use invented fields: id, trigger.filePattern, action.type "agent-prompt"). The documented schema (kiro.dev/docs/hooks) is:
+   { "version": "v1", "hooks": [ { "name": "...", "description": "...", "trigger": "PostFileSave", "matcher": "<regex against the file path>", "action": { "type": "agent", "prompt": "..." } } ] }
+   A command action is { "type": "command", "command": "..." } with an optional "timeout" in seconds on the hook.
+   Rewrite both files in that schema:
+   - audit-test-expectations.json: trigger PostFileSave, matcher for tests/**/*.test.js as a regex, action type "agent" with the audit prompt.
+   - rebuild-language-data.json: trigger PostFileSave, matcher for scripts/sources.json, scripts/modern-words.txt and scripts/build-data.mjs, action type "command" running `node scripts/build-data.mjs && node scripts/benchmark.mjs`, timeout 600. Add a second hook in the same file, type "agent", same matcher, telling the agent to copy the printed table into README.md and the book list into DATA_SOURCES.md and never to edit those numbers by hand.
+
+3. `kiro-cli agent validate --path .kiro/agents/test-auditor.json` fails: "invalid type: map, expected a sequence at line 6 column 11". `tools` must be an array of tool names, and there are no `id`, `role` or `tools.allowed/denied` fields. For this CLI (2.37) a read-only agent is:
+   { "name": "test-auditor", "description": "...", "prompt": "...", "tools": ["fs_read"], "allowedTools": ["fs_read"], "resources": ["file://.kiro/steering/**/*.md", "file://.kiro/specs/**/*.md"] }
+   Rewrite the file in that shape and keep the prompt text.
+
+Finally add a short "Lessons" section at the end of .kiro/steering/tech.md with two lines: "Do not invent config formats: copy the schema from the Kiro docs and say which doc page it came from." and "A property that never generates the disagreeing case proves nothing: generate the model as well as the input."

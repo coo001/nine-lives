@@ -9,13 +9,15 @@
 ## Input & Target Design
 - **Button Size**: Minimum 48x48 dp (CSS pixels) for touch; 64x64 dp preferred for tremor
 - **Spacing**: At least 8 dp between targets to prevent mis-taps
-- **Tremor Debounce**: 300ms default; configurable 100-500ms range per user
+- **Tremor Debounce**: Off by default; opt-in at 0.1 / 0.3 / 0.5 s
+  - Only rejects repeat of the same key (e.g., 2-2 within window is rejected; 2-3 is always allowed)
+  - Reason: double letters ("hello" = 4-3-5-5-6) are legitimate fast repeats of one key, so a default-on filter eats real input
   - Track input velocity; defer state change until stable
   - Visual feedback (highlight) during debounce window
-- **Switch Scanning**: 
-  - Row-major default (left-to-right, top-to-bottom)
+- **Switch Scanning**: Row-major automatic row scan on a timer, one press selects the row, then the key; two passes without a press returns to rows
   - Configurable timing: 0.8–2.0 seconds per cell
-  - Single press advances; long press selects
+  - Single press advances row scanning; selects cell in key scanning
+  - Two full passes through all keys without selection auto-returns to row-scanning phase
   - Audio feedback per cell (optional beep)
 
 ## Visual Design

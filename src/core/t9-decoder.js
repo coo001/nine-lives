@@ -10,7 +10,7 @@
  */
 
 /**
- * Map from digit to letters on T9 keypad
+ * Map from digit (2-9) to letters on T9 keypad
  * @type {Object<string, string>}
  */
 export const DIGIT_TO_LETTERS = {
@@ -21,11 +21,18 @@ export const DIGIT_TO_LETTERS = {
   '6': 'mno',
   '7': 'pqrs',
   '8': 'tuv',
-  '9': 'wxyz',
-  '0': ' ',
-  '1': '.!?, ',
-  '*': '*',
-  '#': '#'
+  '9': 'wxyz'
+};
+
+/**
+ * Map from control key to function (not used in T9 encoding, for reference)
+ * @type {Object<string, string>}
+ */
+export const CONTROL_KEYS = {
+  '0': 'space',
+  '1': 'punctuation',
+  '*': 'next',
+  '#': 'backspace'
 };
 
 /**
@@ -46,7 +53,7 @@ export const LETTER_TO_DIGIT = (() => {
 
 /**
  * Encode a word to its T9 digit sequence
- * Skips characters not in the T9 set (spaces, punctuation, digits not in DIGIT_TO_LETTERS values)
+ * Skips characters not in a-z (spaces, punctuation, digits, etc.)
  *
  * @param {string} word - Input word (any case)
  * @returns {string} Digit sequence (e.g., "43556" for "hello")
@@ -113,6 +120,7 @@ export function buildIndex(words) {
 /**
  * Decode a digit sequence to candidate words (unranked)
  * Returns all words in the dictionary that match the digit sequence
+ * Invalid digits (not 2-9) are filtered out before lookup
  *
  * @param {string} digits - T9 digit sequence (e.g., "43556")
  * @param {Map<string, string[]>} dictionary - Pre-built index from buildIndex()
@@ -124,7 +132,7 @@ export function decodeCandidates(digits, dictionary) {
     throw new Error('Dictionary is null or undefined');
   }
 
-  // Filter out invalid digits (not 0-9, *, #)
+  // Filter to keep only valid letter keys (2-9)
   const validDigits = digits
     .split('')
     .filter(d => Object.prototype.hasOwnProperty.call(DIGIT_TO_LETTERS, d))

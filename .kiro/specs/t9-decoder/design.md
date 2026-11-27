@@ -14,67 +14,139 @@ Core module for T9 decoding and word candidacy.
 ```javascript
 const DIGIT_TO_LETTERS = {
   '2': 'abc', '3': 'def', '4': 'ghi', '5': 'jkl',
-  '6': 'mno', '7': 'pqrs', '8': 'tuv', '9': 'wxyz',
-  '0': ' ', '1': '.!?, ', '*': '*', '#': '#'
+  '6': 'mno', '7': 'pqrs', '8': 'tuv', '9': 'wxyz'
+};
+
+const CONTROL_KEYS = {
+  '0': 'space', '1': 'punctuation', '*': 'next', '#': 'backspace'
 };
 ```
 
 **Error Handling:**
-- `encodeWord()` skips characters not in the T9 set (spaces, punctuation, digits)
+- `encodeWord()` skips characters not in a-z/A-Z (spaces, punctuation, digits, control keys)
 - `decodeCandidates()` raises `Error("Digit sequence not found")` only if dictionary is null/undefined
-- Invalid digit characters are ignored (no error; just filtered)
+- Invalid digit characters in the digit sequence are ignored (filtered out before lookup)
 
 ---
 
 ### `bigram-ranker.js`
-Viterbi-based sentence re-ranking using bigrams.
+Viterbi-based sentence re-ranking using bigrams. Pure functions; never mutate inputs.
 
-**Exports:**
-- `viterbiRerank(sentence: [string, ...], candidates: { word: string, candidates: [string, ...] }[], bigrams: Map): { word: string, selectedCandidate: string, score: number }[]` — Compute highest-scoring path through candidate lattice
-- `computePairScore(word1: string, word2: string, bigrams: Map, unigramFreq: Map): number` — Log-probability of bigram (falls back to unigram if missing)
-
-**Algorithm:**
-1. For each word position, initialize DP table with log-unigram-frequency of each candidate
-2. For each transition from word i to word i+1, add bigram log-probability (or unigram fallback) to DP value
-3. Backtrack to find highest-scoring path
-4. Return selected candidates in original order (never reorder candidates array itself)
-
-**Data Structures:**
+**Model Shape:**
 ```javascript
-// candidates input: { word: string, candidates: [string, ...] }[]
-// bigramsMap: Map("word1:word2" => logProb) or similar keying
-
-// dpTable[wordIdx][candidateIdx] = { score: number, prevCandidate: string }
+{
+  unigrams: Map<string, number>,        // word → frequency count
+  bigrams: Map<string, number>,         // "word1 word2" → frequency count
+  total: number                         // total unigram count (for normalization)
+}
 ```
 
+**Exports:**
+- `pairScore(prev: string | null, word: string, model): number` — Log-probability of a bigram transition
+  - If prev is null (sentence start), return `log(max(model.unigrams.get(word), 1) / model.total)`
+  - If prev is a word and count("prev word") > 0, return `log(count("prev word") / count(prev))`
+  - Otherwise (stupid backoff), return `log(0.4 * max(count(word), 1) / model.total)`
+  - Ties are ordered by candidate index (lower index = higher priority)
+
+- `viterbiRerank(lattice: string[][], model): string[]` — Compute highest-scoring path through candidate lattice
+  - lattice[i] = list of candidates for position i (in unigram order)
+  - locked position has exactly one candidate (do not reorder)
+  - Return one word per position, maximizing sum of pairScore from position to position
+  - Empty lattice returns []
+
+- `pathScore(words: string[], model): number` — Sum of pairScore along a path (exported for testing)
+
+**Algorithm (Viterbi):**
+1. Initialize DP[0][j] = pairScore(null, lattice[0][j]) for each candidate j
+2. For i = 1 to len(lattice)-1:
+   - For each candidate j in lattice[i]:
+     - For each candidate k in lattice[i-1]:
+       - DP[i][j] = max(DP[i-1][k] + pairScore(lattice[i-1][k], lattice[i][j]))
+3. Backtrack from highest DP[len-1][*] to reconstruct path
+4. Return selected words in position order
+
 **Error Handling:**
-- If bigrams or frequency data is missing, fall back to unigram scores (no error)
-- If sentence has fewer than 2 words, skip re-ranking and return unchanged
+- If bigram or unigram missing, fall back per pairScore logic (no error)
+- If lattice is empty, return []
+- NaN or Infinity scores are treated as -Infinity (impossible)
 
 ---
 
 ### `input-state.js`
-Stateful wrapper for user input (digit buffer, committed sentence, current selection).
+Pure functions for user input state: digit buffer, committed sentence, word selection. Never mutate the input state; always return a new object.
 
-**Exports:**
-- `createInputState(): InputState` — Initialize empty state
-- `pushDigit(state: InputState, digit: string, dictionary: Map, frequency: Map): InputState` — Add digit to buffer, return updated state with new candidates
-- `selectCandidate(state: InputState, index: number): InputState` — Set selected candidate index (for `*` key cycling)
-- `nextCandidate(state: InputState): InputState` — Rotate to next candidate
-- `commitWord(state: InputState, bigrams?: Map, frequency?: Map): InputState` — Finalize current word, apply re-ranking if multi-word
-- `backspace(state: InputState): InputState` — Delete last digit or word
-- `getSentence(state: InputState): string` — Return full sentence as text
-
-**Data Structure:**
+**State Shape:**
 ```javascript
 {
-  currentDigits: string,                 // digits being typed for current word
-  candidates: [string, ...],             // possible words for currentDigits
-  selectedIndex: number,                 // index of selected candidate (0-based)
-  sentence: [string, ...],               // committed words so far
-  sentenceCandidates: { word: string, candidates: [string, ...] }[]  // re-ranked per-word candidates
+  digits: string,                       // digits being typed for current word (e.g., "2663")
+  selected: number,                     // index of selected candidate (0-based)
+  picked: boolean,                      // true if user pressed next-candidate for the current word
+  words: Array<{
+    digits: string,                     // T9 encoding of this word
+    word: string,                       // the committed word
+    locked: boolean,                    // true if user explicitly selected it (never re-rank)
+    punct: string                       // trailing punctuation: '', '.', ',', '?', '!'
+  }>
 }
 ```
+
+**Exports:**
+- `createInputState(): InputState` — Initialize empty state: `{ digits: '', selected: 0, picked: false, words: [] }`
+
+- `currentCandidates(state: InputState, index: Map, model): string[]` — Return candidates for state.digits ordered by context
+  - Call `decodeCandidates(state.digits, index)` to get base candidates
+  - Apply stable sort by descending pairScore(previousWord, candidate, model), where previousWord is the last committed word (null if none)
+  - Without a model (null/undefined), keep the index order
+  - Return empty array if digits is empty
+  - Always returns a permutation of decodeCandidates(state.digits, index)
+
+- `pushDigit(state: InputState, digit: string, index: Map): InputState` — Add digit to buffer
+  - If digit is not in '2'-'9', return state unchanged
+  - Append digit to state.digits
+  - Set selected = 0 and picked = false
+  - Return new state with updated digits and candidates
+
+- `nextCandidate(state: InputState, index: Map, model): InputState` — Rotate candidate selection
+  - Get candidates = currentCandidates(state, index, model)
+  - If no candidates, return state unchanged
+  - Set selected = (selected + 1) % candidates.length
+  - Set picked = true
+  - Return new state
+
+- `commitWord(state: InputState, index: Map, model): InputState` — Finalize current word and re-rank
+  - If digits is empty or currentCandidates is empty, return state unchanged
+  - Get candidates = currentCandidates(state, index, model)
+  - Append `{ digits: state.digits, word: candidates[selected], locked: picked, punct: '' }` to words
+  - Clear digits to '' and set picked = false
+  - If words.length >= 2, re-rank the sentence:
+    - Build lattice: each word's lattice entry is [word] if locked, else top-8 candidates for its digits
+    - Call viterbiRerank(lattice, model) to get ranked words
+    - Replace each unlocked word in the lattice with its Viterbi choice
+  - Return new state
+
+- `cyclePunctuation(state: InputState): InputState` — Cycle punctuation on last word
+  - If digits is not empty or words is empty, return state unchanged
+  - Cycle last word's punct: '' → '.' → ',' → '?' → '!' → ''
+  - Return new state
+
+- `backspace(state: InputState): InputState` — Delete last character or word
+  - If digits is not empty: remove last digit, set selected = 0, return new state
+  - If digits is empty and words is not empty:
+    - If last word's punct is not empty: clear punct, return new state
+    - Else remove last word from words array, return new state
+  - If both are empty, return state unchanged
+
+- `getSentence(state: InputState): string` — Render full sentence
+  - Join words by space, each followed by its punct
+  - Example: `{ words: [{ word: 'hello', punct: '' }, { word: 'world', punct: '.' }] }` → "hello world."
+
+**Correctness Properties:**
+- A word is "locked" when picked = true at commitWord time (user made an explicit choice). Re-ranking never changes locked words.
+- For every committed word w, encodeWord(w.word) === w.digits
+- Backspace and pushDigit are inverses (within a word)
+- currentCandidates(state, index, model) is a permutation of decodeCandidates(state.digits, index) (Property 14)
+- When selected === 0 and sentence was empty, commitWord appends currentCandidates(state, index, model)[0] (Property 8 restated)
+- A word committed after the user pressed next-candidate is locked; a word committed without it is not (Property 15)
 
 ---
 
@@ -126,12 +198,14 @@ In this format, each digit is mapped once per letter (T9 = one press per letter,
 2. **Decoding includes all matches**: If word W encodes to digits D, then W appears in `decodeCandidates(D, dictionary)`
 3. **Decoding excludes non-matches**: If word W does NOT encode to digits D, then W does not appear in `decodeCandidates(D, dictionary)`
 4. **Frequency ordering is total**: If two candidates have different frequencies, the higher-frequency word appears first
-5. **Backspace is an inverse of pushDigit**: For any state S and digit D, `backspace(commitWord(pushDigit(S, D))) ≈ S` (modulo sentence changes)
-6. **Re-ranking preserves digit sequences**: If word W is selected after Viterbi, `encodeWord(W)` equals the digit sequence that generated it
-7. **Re-ranking is deterministic**: For the same sentence and bigram model, Viterbi always selects the same path
-8. **Space commits the highest-ranked candidate**: `commitWord(S).sentence[-1]` equals `S.candidates[0]`
-9. **Sentence is immutable after commit**: After `commitWord()`, the sentence array never shrinks (except via backspace on the last word)
-10. **Dictionary size is preserved**: Loading a dictionary does not filter or modify words (only indexes them)
+5. **Backspace is an inverse of pushDigit**: For any state S and digit D (where S.digits non-empty), `backspace(pushDigit(S, D)).digits === S.digits` and `backspace(pushDigit(S, D)).selected === 0`
+6. **Viterbi preserves candidates**: Every word in viterbiRerank result appears in the corresponding lattice position
+7. **Viterbi is deterministic**: For the same lattice and model, Viterbi always selects the same path
+8. **First candidate is committed**: When selected === 0 and sentence was empty, commitWord appends candidates[0]
+9. **Commit increases sentence**: commitWord increases words.length by 1 (unless no-op)
+10. **Locked words never change**: A word with locked === true is never changed by any later keypress sequence other than backspace removing it (Property 11)
+11. **Digits match committed words**: For any sequence of keypresses, encodeWord(w.word) === w.digits for every committed word (Property 12)
+12. **Viterbi optimality**: For small random lattices, pathScore(viterbiRerank(lattice, model)) >= pathScore of every path found by brute-force (Property 13)
 
 ---
 

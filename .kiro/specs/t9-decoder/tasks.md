@@ -30,77 +30,103 @@
 ## Phase 2: Sentence State & Backspace
 
 ### 2.1 Implement `InputState` and `createInputState()`
-- [ ] **Code**: Write `src/core/input-state.js` with:
-  - `createInputState(): InputState` — Initialize empty state
-  - Data structure: `{ currentDigits, candidates, selectedIndex, sentence, sentenceCandidates }`
-- [ ] **Tests**: `tests/core/input-state.test.js`
-  - Unit test: Initial state is empty (R4)
+- [x] **Code**: Write `src/core/input-state.js` with:
+  - `createInputState(): InputState` — Initialize empty state: `{ digits: '', selected: 0, words: [] }`
+  - State shape: `{ digits: string, selected: number, words: Array<{ digits, word, locked, punct }> }`
+- [x] **Tests**: `tests/core/input-state.test.js`
+  - Unit test: Initial state is empty (no digits, no words)
   - Ref: **Requirement 4** (Backspace prerequisites)
 
 ### 2.2 Implement `pushDigit()` and `nextCandidate()`
-- [ ] **Code**: Extend `input-state.js` with:
-  - `pushDigit(state, digit, dictionary, frequency): InputState` — Add digit, update candidates
-  - `nextCandidate(state): InputState` — Rotate candidate selection (R6)
-  - Handle invalid digits silently (filter out)
-- [ ] **Tests**: `tests/core/input-state.test.js`
+- [x] **Code**: Extend `input-state.js` with:
+  - `currentCandidates(state, index, model): string[]` — Return candidates for state.digits sorted by context (descending pairScore with previousWord)
+  - `pushDigit(state, digit, index): InputState` — Add digit to buffer if '2'-'9', else no-op; resets selected to 0 and picked to false
+  - `nextCandidate(state, index, model): InputState` — Rotate candidate: selected = (selected + 1) % candidates.length; sets picked = true; no-op if no candidates
+- [x] **Tests**: `tests/core/input-state.test.js`
   - Unit test: Push valid digit, candidates update (R1)
-  - Unit test: Next candidate wraps around (R6)
+  - Unit test: Next candidate wraps around and sets picked (R6)
   - Unit test: Push invalid digit is no-op (R1 edge case)
-  - Property test: After n `pushDigit()` calls, `state.currentDigits.length == n` (Property 5 precursor)
+  - Unit test: pushDigit clears picked flag (R1)
+  - Property test: Property 5 — backspace(pushDigit(S, d)) === S with selected=0 (within-word case)
   - Ref: **Requirement 1, 6**
 
-### 2.3 Implement `backspace()`
-- [ ] **Code**: Extend `input-state.js` with:
-  - `backspace(state): InputState` — Delete last digit; if empty, delete last committed word
-  - Handle edge case: backspace at start of sentence is no-op (R4)
-- [ ] **Tests**: `tests/core/input-state.test.js`
+### 2.3 Implement `backspace()` and `cyclePunctuation()`
+- [x] **Code**: Extend `input-state.js` with:
+  - `cyclePunctuation(state): InputState` — Only when digits empty and words non-empty: last word punct cycles '' → '.' → ',' → '?' → '!' → ''
+  - `backspace(state): InputState` — 
+    - If digits non-empty: drop last digit, selected = 0
+    - Else if words non-empty: if last word's punct non-empty, clear punct; else remove last word
+    - Else no-op
+- [x] **Tests**: `tests/core/input-state.test.js`
   - Unit test: Backspace removes last digit (R4)
   - Unit test: Backspace on empty buffer removes last word (R4)
+  - Unit test: Backspace with punct clears punct first (R4)
   - Unit test: Backspace at sentence start is no-op (R4)
-  - Property test: `backspace()` is inverse of `pushDigit()` within a word (Property 5)
+  - Unit test: Cycle punctuation rotates through all five states (R4)
+  - Property test: Property 5 — backspace(pushDigit(S, d)) deep-equals S with selected=0, for any reachable S and valid d
   - Ref: **Requirement 4** (Backspace)
 
 ---
 
 ## Phase 3: Sentence Commitment & Re-Ranking
 
-### 3.1 Implement `commitWord()`
-- [ ] **Code**: Extend `input-state.js` with:
-  - `commitWord(state, bigrams?, frequency?): InputState` — Finalize current word, clear buffer
-  - Add first candidate to sentence; raise error if no candidates (R5)
-  - Single-word case: no re-ranking (R3)
-- [ ] **Tests**: `tests/core/input-state.test.js`
-  - Unit test: Commit selects first candidate (R5)
-  - Unit test: Commit with no candidates raises error (R5)
+### 3.1 Implement `commitWord()` and `getSentence()`
+- [x] **Code**: Extend `input-state.js` with:
+  - `getSentence(state): string` — Join words by space, each followed by its punct
+  - `commitWord(state, index, model): InputState` — 
+    - If digits empty or no candidates: no-op
+    - Append `{ digits: state.digits, word: candidates[selected], locked: picked, punct: '' }` to words
+    - Clear digits to '' and set picked = false
+    - If words.length >= 2: re-rank via viterbiRerank (see 3.3)
+- [x] **Tests**: `tests/core/input-state.test.js`
+  - Unit test: Commit selects currentCandidates[selected] (R5)
+  - Unit test: Commit with no candidates is no-op (R5)
   - Unit test: Commit clears digit buffer (R5)
+  - Unit test: Commit locks when picked = true (R5)
+  - Unit test: Commit does not lock when picked = false (R5)
   - Unit test: Single-word sentence does not re-rank (R3)
-  - Property test: `getSentence(commitWord(S)).split(" ").length == S.sentence.length + 1` (Property 9)
+  - Unit test: getSentence joins words correctly (R5)
+  - Property test: Property 8 — when selected is 0 and sentence was empty, commitWord appends currentCandidates(state, index, model)[0]
+  - Property test: Property 9 — commitWord increases words.length by exactly 1 or is a no-op
+  - Property test: Property 14 — currentCandidates(state, index, model) is a permutation of decodeCandidates(state.digits, index)
+  - Property test: Property 15 — a word committed after nextCandidate is locked; without is not
+  - Property test: Property 9 — commitWord increases words.length by exactly 1 or is a no-op
   - Ref: **Requirement 5** (Commit Word)
 
-### 3.2 Implement Viterbi Re-Ranking
-- [ ] **Code**: Write `src/core/bigram-ranker.js` with:
-  - `viterbiRerank(sentence, candidates, bigrams): [...]` — DP-based re-ranking (R3)
-  - `computePairScore(word1, word2, bigrams, unigramFreq): number` — Bigram/unigram fallback (R3)
-  - DP table: `dpTable[wordIdx][candidateIdx] = { score, prevCandidate }`
-  - Backtracking to reconstruct path
-- [ ] **Tests**: `tests/core/bigram-ranker.test.js`
-  - Unit test: Viterbi returns same number of words as input (R3)
-  - Unit test: Selected candidates are valid (exist in input lattice) (R3)
-  - Unit test: Bigram fallback to unigram (R3)
-  - Unit test: Score improves (or stays same) after re-ranking (R3)
-  - Property test: Viterbi is deterministic (Property 7)
-  - Property test: Digit sequences are preserved post-Viterbi (Property 6)
-  - Property test: Viterbi score >= best unigram path (Property 7)
+### 3.2 Implement Viterbi Re-Ranking (`bigram-ranker.js`)
+- [x] **Code**: Write `src/core/bigram-ranker.js` with:
+  - Model shape: `{ unigrams: Map<string, number>, bigrams: Map<string, number> /* "w1 w2" */, total: number }`
+  - `pairScore(prev: string | null, word: string, model): number` — Log-probability with stupid backoff
+    - If prev === null: `log(max(count(word), 1) / total)`
+    - Else if count("prev word") > 0: `log(count("prev word") / count(prev))`
+    - Else (stupid backoff): `log(0.4 * max(count(word), 1) / total)`
+  - `viterbiRerank(lattice: string[][], model): string[]` — DP-based path finding
+    - lattice[i] = candidates for position i (locked position has exactly one candidate)
+    - Return words maximizing sum of pairScore; ties broken by lower candidate index
+    - Empty lattice returns []
+  - `pathScore(words: string[], model): number` — Sum of pairScore along a path (exported for testing)
+- [x] **Tests**: `tests/core/bigram-ranker.test.js`
+  - Unit test: Hand-made model where context flips choice (digits 4663 after 'at' becomes 'home' not 'good')
+  - Unit test: viterbiRerank returns correct number of words
+  - Unit test: All returned words exist in lattice
+  - Unit test: Locked positions stay locked
+  - Property test: Property 6 — every word from viterbiRerank comes from its lattice position
+  - Property test: Property 7 — viterbiRerank is deterministic
+  - Property test: Property 13 — optimality for small random lattices (pathScore >= brute-force, 1e-9 tolerance)
   - Ref: **Requirement 3** (Re-Rank with Bigrams)
 
 ### 3.3 Integrate `commitWord()` with Viterbi
-- [ ] **Code**: Extend `input-state.js` `commitWord()` to call `viterbiRerank()` for multi-word sentences
-  - Build candidates lattice from committed words
-  - Apply Viterbi if sentence length ≥ 2
-  - Update `sentenceCandidates` field
-- [ ] **Tests**: `tests/core/input-state.test.js`
-  - Integration test: Multi-word commit triggers re-ranking (R3)
-  - Integration test: `getSentence()` returns top-ranked path (R3)
+- [x] **Code**: Extend `commitWord()` in `input-state.js` to:
+  - After appending word to words, if words.length >= 2:
+    - Build lattice: each word's entry is [word] if locked, else top-8 candidates for its digits
+    - Call `viterbiRerank(lattice, model)` to get ranked words
+    - Replace each unlocked word with the Viterbi choice; keep locked words
+  - Digits never change during re-ranking
+- [x] **Tests**: `tests/core/input-state.test.js`
+  - Unit test: Multi-word commit triggers re-ranking (R3)
+  - Unit test: Locked words never change after re-ranking (R3, Property 11)
+  - Unit test: getSentence() returns top-ranked path (R3)
+  - Integration test: Type "hello" (43556), commit, type "world" (96753), commit → see re-ranked sentence
   - Ref: **Requirement 3, 5**
 
 ---

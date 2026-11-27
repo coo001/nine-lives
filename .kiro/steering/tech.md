@@ -13,6 +13,9 @@
 - **Build**: None required (files served as-is during dev; static on deploy)
 - **Data Sources**: Open-license frequency dictionaries and bigram models
 
+## Testing Guidelines
+- Check every expected value in a test by hand against the keypad table before writing it
+
 ## Constraints
 - **No dependencies** at runtime; dev dependencies only
 - **No build step** in production (HTML imports modules directly)
@@ -70,3 +73,7 @@ All bundled data must have:
 - Use keyboard scanning support as a constraint that drives architecture (simplifies state management)
 - Build with high contrast and large touch targets from the start (not retrofitted)
 - Test with actual users on assistive tech (not just checklist compliance)
+
+## Lessons
+- Do not invent config formats: copy the schema from the Kiro docs and say which doc page it came from.
+- A property that never generates the disagreeing case proves nothing: generate the model as well as the input.

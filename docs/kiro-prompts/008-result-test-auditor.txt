@@ -1,0 +1,38 @@
+I'll audit both test files for literal value mismatches and property test quality issues.
+## Audit Report
+
+### input-state.test.js
+
+**Mismatches**: None found. All literal expected values verified against T9 keypad (2=abc, 3=def, 4=ghi, 5=jkl, 6=mno, 7=pqrs, 8=tuv, 9=wxyz) and test dictionary.
+
+**Property Test Quality Issues**:
+1. **Property 5** (`backspace is inverse of pushDigit`): ✓ PASS — Uses `fc.property`, generates input, validates inverse relationship.
+2. **Property 9** (`commitWord increases sentence or is no-op`): ✓ PASS — Generates random word lists, generates digits, verifies length increase.
+3. **Property 11** (`locked words persist`): ✓ PASS — Generates digit sequences, verifies locked word invariant through state transitions.
+4. **Property 12** (`committed words encode to digits`): ⚠️ WEAK — **Hand-written single example**, not property-based. Uses hardcoded '43556' → 'hello'; no fc.assert. Should generate random words and verify `encodeWord(w.word) === w.digits` for all.
+5. **Property 14** (`currentCandidates is permutation`): ✓ PASS — Generates random digits, verifies set equality and permutation.
+6. **Property 15** (`picked flag determines locked`): ✓ PASS — Generates digits, tests both branches (picked=true/false), verifies locked status.
+
+---
+
+### bigram-ranker.test.js
+
+**Mismatches**: None found. All hand-crafted test values are correct per model setup.
+
+**Property Test Quality Issues**:
+1. **Property 6** (`viterbiRerank returns valid lattice members`): ✓ PASS — Generates lattice, verifies membership.
+2. **Property 7** (`viterbiRerank is deterministic`): ⚠️ WEAK — **Hand-written single lattice**, not property-based. Uses hardcoded example; no fc.assert. Should use `fc.property` to generate random lattices and verify determinism across runs.
+3. **Property 13** (`viterbiRerank optimality`): ✓ PASS — Generates random lattices, enumerates all paths via brute-force, compares scores.
+4. **Property 8** (`viterbiRerank selects highest path`): ⚠️ MISLABELED & WEAK — This is NOT "Property 8" (which should be about first candidate in input-state). It's hand-written and doesn't use fc.property; should be relabeled or converted to true property test. Currently lacks generative testing.
+
+---
+
+## Summary
+
+**FAIL**: Two issues prevent passing:
+
+1. **input-state.test.js, Property 12**: Hand-written test, not property-based. Remove `// Property 12:` label or convert to `fc.property` with generated dictionary and word pairs.
+
+2. **bigram-ranker.test.js, Property 7**: Hand-written lattice, not property-based. Convert to `fc.property` generating random lattices, run Viterbi multiple times, verify results are identical.
+
+3. **bigram-ranker.test.js, Property 8**: Mislabeled (conflicts with input-state Property 8). Either relabel or convert to true property test using `fc.property`.

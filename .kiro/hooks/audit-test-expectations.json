@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Audit Test Expectations",
+      "description": "Verify all literal expected values in test files are hand-derived from the keypad table",
+      "trigger": "PostFileSave",
+      "matcher": "tests/.*\\.test\\.js$",
+      "action": {
+        "type": "agent",
+        "prompt": "Review the following test file and re-derive every literal expected value by hand from the T9 keypad table (2=abc, 3=def, 4=ghi, 5=jkl, 6=mno, 7=pqrs, 8=tuv, 9=wxyz) and from the test's own dictionary/timestamps. List every mismatch between the hand-derived value and what is written in the test before doing anything else. This check exists because hand-written expected values have been incorrect in three consecutive review rounds."
+      }
+    }
+  ]
+}

@@ -79,7 +79,7 @@
 
 ---
 
-### Story 5: Handle Space (Commit Word)
+### Story 5: Handle Space (Commit Word) and Context Re-Ranking
 **As a** user finishing a word  
 **I want to** commit the currently selected candidate and move to the next word  
 **So that** I can build sentences progressively
@@ -96,6 +96,12 @@
   
 - WHEN the user presses space and the sentence so far is > 2 words  
   THEN the system SHALL apply bigram re-ranking and return updated candidates for all words
+  
+- WHEN a user has explicitly selected a non-first candidate with the "next" key before pressing space  
+  THEN that word SHALL be locked (never re-ranked) and the locked flag is set
+  
+- WHEN a user has committed a word by pressing space without explicitly selecting a candidate  
+  THEN that word SHALL be unlocked and may be revised by bigram re-ranking
 
 ---
 

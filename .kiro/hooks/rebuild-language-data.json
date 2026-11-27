@@ -1,0 +1,26 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Rebuild Language Data",
+      "description": "Rebuild bundled data when data sources change",
+      "trigger": "PostFileSave",
+      "matcher": "(scripts/sources\\.json|scripts/modern-words\\.txt|scripts/build-data\\.mjs)$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/build-data.mjs && node scripts/benchmark.mjs"
+      },
+      "timeout": 600
+    },
+    {
+      "name": "Update Documentation from Build Output",
+      "description": "Copy benchmark table into README.md and book list into DATA_SOURCES.md",
+      "trigger": "PostFileSave",
+      "matcher": "(scripts/sources\\.json|scripts/modern-words\\.txt|scripts/build-data\\.mjs)$",
+      "action": {
+        "type": "agent",
+        "prompt": "After the build command finishes, copy the printed measurement table into README.md and the book list into DATA_SOURCES.md from the command output. Do not update these files by hand; extract values only from the command output."
+      }
+    }
+  ]
+}
