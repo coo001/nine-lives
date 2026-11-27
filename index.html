@@ -1,20 +1,78 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="lcd">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nine Lives — T9 resurrected</title>
+  <title>Nine Lives: T9 resurrected as an accessibility keyboard</title>
+  <meta name="description" content="Write whole sentences with nine big keys. T9 predictive text, brought back for people with tremor, one hand or a single switch.">
   <link rel="stylesheet" href="src/ui/style.css">
 </head>
 <body>
-  <main class="phone" aria-label="Nine Lives keyboard">
-    <section class="lcd">
-      <p id="sentence" class="sentence" aria-live="polite" aria-label="Sentence so far"></p>
-      <ol id="candidates" class="candidates" aria-label="Word candidates"></ol>
-      <p id="status" class="status" role="status"></p>
-    </section>
-    <section id="keypad" class="keypad" aria-label="Keypad"></section>
-  </main>
+  <header class="top">
+    <h1>Nine Lives</h1>
+    <p class="tagline">T9, 1995&ndash;2010. Back from the dead as a keyboard for hands that can&rsquo;t use a small one.</p>
+  </header>
+
+  <div class="layout">
+    <main class="phone" aria-label="Nine Lives keyboard">
+      <section class="lcd" aria-label="Display">
+        <p id="sentence" class="sentence" role="status" aria-live="polite" aria-label="Sentence so far"></p>
+        <ol id="candidates" class="candidates" aria-label="Word candidates"></ol>
+        <p id="status" class="status"></p>
+      </section>
+      <button id="switch" class="switch" type="button" hidden>SWITCH <span>(or Space)</span></button>
+      <section id="keypad" class="keypad" aria-label="Keypad"></section>
+      <section id="actions" class="actions" aria-label="Actions"></section>
+      <p id="announce" class="sr-only" aria-live="assertive"></p>
+    </main>
+
+    <aside class="side">
+      <section class="card" aria-labelledby="h-how">
+        <h2 id="h-how">How to type</h2>
+        <ol class="how">
+          <li>Press each letter&rsquo;s key <strong>once</strong>. <kbd>4663</kbd> is &ldquo;good&rdquo;, or &ldquo;home&rdquo;.</li>
+          <li><kbd>0</kbd> is space. The words before it are re-read in context and may correct themselves.</li>
+          <li><kbd>*</kbd> picks the next word. A word you pick is never changed again.</li>
+          <li><kbd>#</kbd> deletes. <kbd>1</kbd> adds <kbd>.</kbd> <kbd>,</kbd> <kbd>?</kbd> <kbd>!</kbd></li>
+        </ol>
+        <p class="hint">Works with touch, a number pad, or one switch. Try: <kbd>733</kbd> <kbd>0</kbd> <kbd>968</kbd> <kbd>0</kbd> <kbd>28</kbd> <kbd>0</kbd> <kbd>4663</kbd> <kbd>0</kbd></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-input">
+        <h2 id="h-input">Input</h2>
+        <label class="row"><input id="opt-scan" type="checkbox"> <span>One-switch scanning</span></label>
+        <label class="row"><span>Scan speed</span>
+          <select id="opt-scan-ms"><option value="800">0.8 s</option><option value="1200">1.2 s</option><option value="1600">1.6 s</option><option value="2000">2.0 s</option></select></label>
+        <label class="row"><span>Ignore repeat presses within</span>
+          <select id="opt-gap-ms"><option value="0">off</option><option value="100">0.1 s</option><option value="300">0.3 s</option><option value="500">0.5 s</option></select></label>
+        <label class="row"><span>Display</span>
+          <select id="opt-theme"><option value="lcd">Green LCD</option><option value="amber">Amber</option><option value="contrast">High contrast</option></select></label>
+      </section>
+
+      <section class="card" aria-labelledby="h-measure">
+        <h2 id="h-measure">Effort</h2>
+        <dl class="stats">
+          <div><dt>Presses</dt><dd id="st-presses">0</dd></div>
+          <div><dt>Characters</dt><dd id="st-chars">0</dd></div>
+          <div><dt>Presses per character</dt><dd id="st-kspc">&ndash;</dd></div>
+          <div><dt>Ignored repeats</dt><dd id="st-ignored">0</dd></div>
+        </dl>
+        <button id="run-bench" class="plain" type="button">Measure 20 everyday sentences</button>
+        <div id="bench" class="bench" aria-live="polite"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-phrases">
+        <h2 id="h-phrases">Saved phrases</h2>
+        <button id="save-phrase" class="plain" type="button">Save current sentence</button>
+        <ul id="phrases" class="phrases"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="foot">
+    <p>Runs entirely in your browser. No account, no server, nothing you type leaves this page.
+      Word counts come from public-domain books. <a href="https://github.com/coo001/nine-lives">Source (MIT)</a>. Built with Kiro for Kiroween 2026.</p>
+  </footer>
   <script type="module" src="src/ui/app.js"></script>
 </body>
 </html>

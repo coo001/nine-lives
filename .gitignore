@@ -1,4 +1,5 @@
 node_modules/
 .DS_Store
 coverage/
+data-src/
 # NOTE: .kiro/ must stay tracked (hackathon rule). Do not ignore it.

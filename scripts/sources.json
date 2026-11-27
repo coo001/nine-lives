@@ -1,0 +1,18 @@
+{
+  "note": "All books are in the public domain in the United States (published before 1929). Texts from Project Gutenberg; ids are Gutenberg ebook numbers.",
+  "modernWordCount": 40,
+  "books": [
+    { "id": 1342, "title": "Pride and Prejudice", "author": "Jane Austen", "year": 1813 },
+    { "id": 11, "title": "Alice's Adventures in Wonderland", "author": "Lewis Carroll", "year": 1865 },
+    { "id": 1661, "title": "The Adventures of Sherlock Holmes", "author": "Arthur Conan Doyle", "year": 1892 },
+    { "id": 345, "title": "Dracula", "author": "Bram Stoker", "year": 1897 },
+    { "id": 84, "title": "Frankenstein", "author": "Mary Shelley", "year": 1818 },
+    { "id": 55, "title": "The Wonderful Wizard of Oz", "author": "L. Frank Baum", "year": 1900 },
+    { "id": 16, "title": "Peter Pan", "author": "J. M. Barrie", "year": 1911 },
+    { "id": 45, "title": "Anne of Green Gables", "author": "L. M. Montgomery", "year": 1908 },
+    { "id": 514, "title": "Little Women", "author": "Louisa May Alcott", "year": 1868 },
+    { "id": 64317, "title": "The Great Gatsby", "author": "F. Scott Fitzgerald", "year": 1925 },
+    { "id": 76, "title": "Adventures of Huckleberry Finn", "author": "Mark Twain", "year": 1884 },
+    { "id": 2852, "title": "The Hound of the Baskervilles", "author": "Arthur Conan Doyle", "year": 1902 }
+  ]
+}
