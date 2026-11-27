@@ -34,7 +34,7 @@ h1 { margin: 0; font-size: 1.9rem; letter-spacing: .04em; }
 .key:focus-visible, .plain:focus-visible, select:focus-visible, input:focus-visible, .switch:focus-visible { outline: 4px solid var(--ring); outline-offset: 2px; }
 .key.scan { outline: 6px solid var(--ring); outline-offset: 1px; background: #4a4a12; }
 [data-theme="contrast"] .key.scan { background: #ffffff; color: #000000; }
-.key.pressed { background: #5a5a68; }
+.key.pressed { background: #4a4a56; }
 .key.ignored { border-style: dashed; }
 .switch { min-height: 96px; border: 4px solid var(--ring); border-radius: 16px; background: #3b3200; color: #ffffff; font: inherit; font-size: 1.6rem; font-weight: 800; letter-spacing: .08em; cursor: pointer; touch-action: manipulation; }
 .switch span { font-size: 1rem; font-weight: 600; letter-spacing: 0; }

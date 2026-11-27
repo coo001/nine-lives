@@ -116,7 +116,7 @@
   
 - THEN the system SHALL adopt the Viterbi path only if `pathScore(viterbiPath) - pathScore(keepScore) >= reviseMargin`
   
-- THEN the system SHALL use a configurable `reviseMargin` (default: 1.0 natural log units)
+- THEN the system SHALL use a configurable `reviseMargin` (default: 2.0 natural log units, chosen by measurement; see design.md)
   
 - THEN with `reviseMargin = Infinity`, earlier words are never rewritten (conservative mode)
   
